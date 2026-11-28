@@ -74,6 +74,22 @@ Run the exact same app binary with `--mcp` to expose 5 stdio JSON-RPC 2.0 tools 
 | `read_window` | Captures a specific window by `window_id` and returns structured OCR text + coordinates (supports `diff: true`). |
 | `capture_window_image` | On-demand visual inspection: captures a window (or a cropped `0–1000` `region`) as a compact resized JPEG when charts, colors, or UI states require pixels. |
 
+#### What is Diff Mode (`diff: true`)?
+When an AI agent watches the same window across multiple turns (for example, monitoring a terminal build, debugging a web app, or guiding you step-by-step), re-reading all 50 lines of the window every turn wastes tokens.
+
+Think of it like showing a page of a book to your AI once, and then only mentioning **"here are the 2 new lines that just appeared"** on the next turn:
+
+- **Turn 1 (`diff: true`)**: No previous snapshot exists yet → automatically returns the **full structured screen** (e.g., 29 lines / 1,660 chars).
+- **Turn 2 (`diff: true`)**: Only a couple of lines changed → returns **only the added (`+`) and removed (`-`) lines** with their latest `[x, y]` coordinates (or a single `Diff: no changes` line if nothing changed — up to **~90% fewer tokens**):
+  ```text
+  [App: Terminal | Window: zsh | Diff: +2 / -1 lines]
+  - [120, 620] Building...
+  + [120, 620] Build failed (1 error)
+  + [120, 650] Sources/App.swift:42: missing return
+  ```
+- **Scroll-safe & Auto-Fallback**: Compares by text so scrolling doesn't trigger false diffs, and if **more than 50% of the window changes** (such as switching tabs or opening a new page), it automatically falls back to a full snapshot.
+- **Zero confusion for manual shortcuts**: Diff Mode is **MCP-only** for AI agents. Pressing `Option + X` or `Option + Z` manually **always** copies the full screen to your clipboard.
+
 ---
 
 ## Installation (Beginner-Friendly Guide)
