@@ -5,7 +5,7 @@ import Foundation
 /// Strictly writes ONLY JSON-RPC responses to stdout; all diagnostic logs go to stderr.
 final class MCPServer: @unchecked Sendable {
     private static let serverName = "tokenlens"
-    private static let serverVersion = "1.3.0"
+    private static let serverVersion = "1.4.0"
     private static let supportedProtocolVersions: Set<String> = [
         "2024-11-05",
         "2025-03-26",
@@ -154,6 +154,8 @@ final class MCPServer: @unchecked Sendable {
 
     private func runReadActiveWindow(id: Any, arguments: [String: Any]) async {
         let diffRequested = extractBool(from: arguments["diff"]) ?? false
+        let includeCoords = extractBool(from: arguments["coords"]) ?? true
+        let sectionFilter = extractSectionFilter(from: arguments["section"])
         do {
             let capture = try await MainActor.run {
                 ScreenCaptureService()
@@ -164,13 +166,18 @@ final class MCPServer: @unchecked Sendable {
                 windowTitle: capture.windowTitle
             )
             let ocr = try await OCRService.recognizeText(in: capture.image, header: header)
+            let filteredSections = OCRService.filterSections(ocr.sections, by: sectionFilter)
 
-            let key: SnapshotKey = capture.windowID.map { .window($0) } ?? .fullScreen("Main")
+            let key: SnapshotKey = capture.windowID.map {
+                .window($0, section: sectionFilter)
+            } ?? .fullScreen("Main", section: sectionFilter)
+
             let output = diffCache.formatOutput(
                 for: key,
                 header: header,
-                ocr: ocr,
-                diffRequested: diffRequested
+                sections: filteredSections,
+                diffRequested: diffRequested,
+                includeCoords: includeCoords
             )
             sendToolTextResult(id: id, text: output, isError: false)
         } catch CaptureError.screenRecordingPermissionDenied {
@@ -182,6 +189,8 @@ final class MCPServer: @unchecked Sendable {
 
     private func runReadFullScreen(id: Any, arguments: [String: Any]) async {
         let diffRequested = extractBool(from: arguments["diff"]) ?? false
+        let includeCoords = extractBool(from: arguments["coords"]) ?? true
+        let sectionFilter = extractSectionFilter(from: arguments["section"])
         do {
             let capture = try await MainActor.run {
                 ScreenCaptureService()
@@ -192,12 +201,14 @@ final class MCPServer: @unchecked Sendable {
 
             let header: OCRMetadataHeader = .fullScreen(displayName: capture.displayName)
             let ocr = try await OCRService.recognizeText(in: capture.image, header: header)
+            let filteredSections = OCRService.filterSections(ocr.sections, by: sectionFilter)
 
             let output = diffCache.formatOutput(
-                for: .fullScreen(capture.displayName),
+                for: .fullScreen(capture.displayName, section: sectionFilter),
                 header: header,
-                ocr: ocr,
-                diffRequested: diffRequested
+                sections: filteredSections,
+                diffRequested: diffRequested,
+                includeCoords: includeCoords
             )
             sendToolTextResult(id: id, text: output, isError: false)
         } catch CaptureError.screenRecordingPermissionDenied {
@@ -237,6 +248,8 @@ final class MCPServer: @unchecked Sendable {
 
         let targetID = CGWindowID(rawWindowID)
         let diffRequested = extractBool(from: arguments["diff"]) ?? false
+        let includeCoords = extractBool(from: arguments["coords"]) ?? true
+        let sectionFilter = extractSectionFilter(from: arguments["section"])
         do {
             let capture = try await MainActor.run {
                 ScreenCaptureService()
@@ -247,12 +260,14 @@ final class MCPServer: @unchecked Sendable {
                 windowTitle: capture.windowTitle
             )
             let ocr = try await OCRService.recognizeText(in: capture.image, header: header)
+            let filteredSections = OCRService.filterSections(ocr.sections, by: sectionFilter)
 
             let output = diffCache.formatOutput(
-                for: .window(targetID),
+                for: .window(targetID, section: sectionFilter),
                 header: header,
-                ocr: ocr,
-                diffRequested: diffRequested
+                sections: filteredSections,
+                diffRequested: diffRequested,
+                includeCoords: includeCoords
             )
             sendToolTextResult(id: id, text: output, isError: false)
         } catch CaptureError.screenRecordingPermissionDenied {
@@ -352,6 +367,14 @@ final class MCPServer: @unchecked Sendable {
         }
     }
 
+    private func extractSectionFilter(from value: Any?) -> String {
+        guard let str = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              ["all", "top", "left", "main", "right", "bottom"].contains(str) else {
+            return "all"
+        }
+        return str
+    }
+
     private func extractBool(from value: Any?) -> Bool? {
         if let boolVal = value as? Bool {
             return boolVal
@@ -403,28 +426,41 @@ final class MCPServer: @unchecked Sendable {
     private static func makeToolDefinitions() -> [[String: Any]] {
         let diffParamSchema: [String: Any] = [
             "type": "boolean",
-            "description": "Optional. When true, returns only lines added (+) or removed (-) since the previous capture of the same window/display to save tokens on multi-turn workflows. Automatically falls back to full output when no prior snapshot exists or >50% changed (default: false)."
+            "description": "Optional. When true, returns only lines added (+) or removed (-) since the previous capture of the same window/display (with OCR flicker filtering, preserving numeric changes). Automatically falls back to full output if no prior snapshot exists or >50% changed (default: false)."
+        ]
+        let coordsParamSchema: [String: Any] = [
+            "type": "boolean",
+            "description": "Optional. Set to false to omit [x,y] coordinates when only reading text/logs to save ~15-25% more tokens (default: true)."
+        ]
+        let sectionParamSchema: [String: Any] = [
+            "type": "string",
+            "enum": ["all", "top", "left", "main", "right", "bottom"],
+            "description": "Optional. Filter output to a specific detected layout section (e.g., 'main' to skip sidebars/toolbars and save 30-50% tokens). Default: 'all'."
         ]
 
         return [
             [
                 "name": "read_active_window",
-                "description": "Captures the currently active (frontmost) macOS application window and returns local Apple Vision OCR text with normalized top-left [x, y] (0-1000) coordinates. Supports diff=true to return only changed lines on repeat calls.",
+                "description": "Captures the currently active (frontmost) macOS application window and returns local Apple Vision OCR text with normalized top-left [x,y] (0-1000) coordinates. Supports diff=true, coords=false, and section filtering.",
                 "inputSchema": [
                     "type": "object",
                     "properties": [
-                        "diff": diffParamSchema
+                        "diff": diffParamSchema,
+                        "coords": coordsParamSchema,
+                        "section": sectionParamSchema
                     ],
                     "additionalProperties": false
                 ]
             ],
             [
                 "name": "read_full_screen",
-                "description": "Captures the entire primary display on macOS and returns local Apple Vision OCR text with normalized top-left [x, y] (0-1000) coordinates. Supports diff=true to return only changed lines on repeat calls.",
+                "description": "Captures the entire primary display on macOS and returns local Apple Vision OCR text with normalized top-left [x,y] (0-1000) coordinates. Supports diff=true, coords=false, and section filtering.",
                 "inputSchema": [
                     "type": "object",
                     "properties": [
-                        "diff": diffParamSchema
+                        "diff": diffParamSchema,
+                        "coords": coordsParamSchema,
+                        "section": sectionParamSchema
                     ],
                     "additionalProperties": false
                 ]
@@ -440,7 +476,7 @@ final class MCPServer: @unchecked Sendable {
             ],
             [
                 "name": "read_window",
-                "description": "Captures a specific macOS window identified by its integer window_id (obtained from list_windows) and returns local Apple Vision OCR text with normalized top-left [x, y] (0-1000) coordinates. Supports diff=true to return only changed lines on repeat calls.",
+                "description": "Captures a specific macOS window identified by its integer window_id (obtained from list_windows) and returns local Apple Vision OCR text with normalized top-left [x,y] (0-1000) coordinates. Supports diff=true, coords=false, and section filtering.",
                 "inputSchema": [
                     "type": "object",
                     "properties": [
@@ -448,7 +484,9 @@ final class MCPServer: @unchecked Sendable {
                             "type": "integer",
                             "description": "The CGWindowID integer of the target window from list_windows."
                         ],
-                        "diff": diffParamSchema
+                        "diff": diffParamSchema,
+                        "coords": coordsParamSchema,
+                        "section": sectionParamSchema
                     ],
                     "required": ["window_id"],
                     "additionalProperties": false

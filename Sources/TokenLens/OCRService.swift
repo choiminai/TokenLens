@@ -619,9 +619,43 @@ enum OCRService {
 
     // MARK: - Formatting
 
-    private static func formatOutput(
+    static func filterSections(_ sections: [OCRSection], by sectionFilter: String?) -> [OCRSection] {
+        guard let raw = sectionFilter?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              !raw.isEmpty,
+              raw != "all" else {
+            return sections
+        }
+
+        let targetTag: String?
+        switch raw {
+        case "top": targetTag = "[Top]"
+        case "left": targetTag = "[Left]"
+        case "main": targetTag = "[Main]"
+        case "right": targetTag = "[Right]"
+        case "bottom": targetTag = "[Bottom]"
+        default: return sections
+        }
+
+        guard let targetTag else { return sections }
+        let matched = sections.filter { $0.tag == targetTag }
+        if !matched.isEmpty {
+            return matched
+        }
+
+        // For single-pane windows (tag == nil), treat the entire content as "main".
+        if raw == "main" {
+            let untagged = sections.filter { $0.tag == nil }
+            if !untagged.isEmpty {
+                return untagged
+            }
+        }
+        return []
+    }
+
+    static func formatOutput(
         header: OCRMetadataHeader,
-        sections: [OCRSection]
+        sections: [OCRSection],
+        includeCoords: Bool = true
     ) -> String {
         var outputLines: [String] = [header.formattedLine]
 
@@ -638,8 +672,9 @@ enum OCRService {
 
             for line in section.lines {
                 let prefix = line.isHeading ? "# " : ""
-                let shouldOmitCoord = allowParagraphElision
-                    && previousLine.map { isParagraphContinuation(curr: line, prev: $0) } ?? false
+                let shouldOmitCoord = !includeCoords
+                    || (allowParagraphElision
+                        && (previousLine.map { isParagraphContinuation(curr: line, prev: $0) } ?? false))
 
                 if shouldOmitCoord {
                     outputLines.append("\(prefix)\(line.text)")
