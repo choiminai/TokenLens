@@ -34,8 +34,8 @@ Sending full Retina screenshots to an LLM burns thousands of tokens and leaks un
 ## Features
 
 ### 1. Instant Global Shortcuts (Menu Bar App)
-- **`Option + X`** (`⌥X`) — Capture the **active window**, run local OCR, and copy to clipboard.
-- **`Option + Z`** (`⌥Z`) — Capture the **full screen** (display under cursor), run local OCR, and copy to clipboard.
+- **`Option + X`** (`⌥X`) — Capture the **active window**, run local OCR, and copy to clipboard *(customizable in `Shortcuts...`)*.
+- **`Option + Z`** (`⌥Z`) — Capture the **full screen** (display under cursor), run local OCR, and copy to clipboard *(customizable in `Shortcuts...`)*.
 - **Launch at Login** — Native `SMAppService.mainApp` toggle right in the menu bar.
 - **One-Click MCP Command Copy** — Copies `/Applications/TokenLens.app/Contents/MacOS/TokenLens --mcp` directly to your clipboard.
 - **No Dock Icon** — Lives quietly in the macOS menu bar (`LSUIElement = true`) with a non-activating floating HUD toast.

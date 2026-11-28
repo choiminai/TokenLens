@@ -5,7 +5,7 @@ import Foundation
 /// Strictly writes ONLY JSON-RPC responses to stdout; all diagnostic logs go to stderr.
 final class MCPServer: @unchecked Sendable {
     private static let serverName = "tokenlens"
-    private static let serverVersion = "1.2.0"
+    private static let serverVersion = "1.3.0"
     private static let supportedProtocolVersions: Set<String> = [
         "2024-11-05",
         "2025-03-26",

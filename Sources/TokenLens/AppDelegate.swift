@@ -19,7 +19,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let captureService = ScreenCaptureService()
     private let launchAtLoginManager = LaunchAtLoginManager()
     private let hudController = HotKeyHUDController()
+    private var shortcutSettingsController: ShortcutSettingsWindowController?
 
+    private var activeWindowBinding: HotKeyBinding = HotKeyStore.loadActiveWindow()
+    private var fullScreenBinding: HotKeyBinding = HotKeyStore.loadFullScreen()
     private var iconResetTimer: Timer?
     private var isProcessingCapture: Bool = false
 
@@ -65,7 +68,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
 
-        // 2. Copy MCP Command
+        // 2. Shortcuts Settings
+        let shortcutsMenuItem = NSMenuItem(
+            title: AppStrings.shortcutsMenuItem,
+            action: #selector(openShortcutSettings),
+            keyEquivalent: ""
+        )
+        shortcutsMenuItem.target = self
+        menu.addItem(shortcutsMenuItem)
+
+        // 3. Copy MCP Command
         let copyMCPMenuItem = NSMenuItem(
             title: AppStrings.copyMCPCommand,
             action: #selector(copyMCPCommand),
@@ -174,13 +186,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: - Global Hotkeys & Capture Pipeline
 
     private func setupGlobalHotKeys() {
-        let result = hotKeyManager.registerAll { [weak self] action in
+        let result = hotKeyManager.registerAll(
+            activeWindow: activeWindowBinding,
+            fullScreen: fullScreenBinding
+        ) { [weak self] action in
             self?.handleHotKeyTriggered(action)
         }
 
         statusMenuItem.title = AppStrings.statusReady(
+            activeLabel: activeWindowBinding.displayString,
+            fullScreenLabel: fullScreenBinding.displayString,
             activeWindowOK: result.activeWindowRegistered,
             fullScreenOK: result.fullScreenRegistered
+        )
+    }
+
+    @objc private func openShortcutSettings() {
+        if shortcutSettingsController == nil {
+            shortcutSettingsController = ShortcutSettingsWindowController(
+                activeBinding: activeWindowBinding,
+                fullScreenBinding: fullScreenBinding,
+                onRecordingStateChanged: { [weak self] isRecording in
+                    guard let self else { return }
+                    if isRecording {
+                        self.hotKeyManager.unregister()
+                    } else {
+                        self.setupGlobalHotKeys()
+                    }
+                },
+                onBindingsUpdated: { [weak self] newActive, newFull in
+                    guard let self else { return }
+                    self.activeWindowBinding = newActive
+                    self.fullScreenBinding = newFull
+                    self.setupGlobalHotKeys()
+                    self.playFeedbackSound(named: "Tink", fallback: "Pop")
+                }
+            )
+        }
+        shortcutSettingsController?.show(
+            activeBinding: activeWindowBinding,
+            fullScreenBinding: fullScreenBinding
         )
     }
 

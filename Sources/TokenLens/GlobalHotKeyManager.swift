@@ -31,11 +31,11 @@ final class GlobalHotKeyManager {
     private var eventHandlerRef: EventHandlerRef?
     private var callbackBox: HotKeyCallbackBox?
 
-    /// Registers global hotkeys via Carbon Event Manager:
-    /// - Option + X (Active Window OCR)
-    /// - Option + Z (Full Screen OCR)
+    /// Registers global hotkeys via Carbon Event Manager using the provided bindings.
     @discardableResult
     func registerAll(
+        activeWindow: HotKeyBinding,
+        fullScreen: HotKeyBinding,
         onTrigger: @escaping @MainActor @Sendable (HotKeyAction) -> Void
     ) -> HotKeyRegistrationResult {
         unregister()
@@ -95,14 +95,14 @@ final class GlobalHotKeyManager {
         }
 
         let activeWindowOK = registerHotKey(
-            keyCode: UInt32(kVK_ANSI_X),
-            modifiers: UInt32(optionKey),
+            keyCode: activeWindow.keyCode,
+            modifiers: activeWindow.modifiers,
             signature: signature,
             action: .activeWindow
         )
         let fullScreenOK = registerHotKey(
-            keyCode: UInt32(kVK_ANSI_Z),
-            modifiers: UInt32(optionKey),
+            keyCode: fullScreen.keyCode,
+            modifiers: fullScreen.modifiers,
             signature: signature,
             action: .fullScreen
         )
