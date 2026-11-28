@@ -42,7 +42,7 @@ Sending full Retina screenshots to an LLM burns thousands of tokens and leaks un
 
 ### 2. Token-Efficient Layout Post-Processing
 - **UI Icon Noise Filtering** — Drops low-confidence hits and 1–2 character icon misrecognitions while preserving meaningful short labels (Korean characters, digits, button names).
-- **Same-Line Merging** — Groups horizontally aligned blocks, keeps a single leftmost `[x, y]` coordinate per row, and uses `" | "` for wide column gaps.
+- **Same-Line Merging & Compact Coordinates** — Groups horizontally aligned blocks, uses compact `[x,y]` coordinates, omits redundant coordinates on wrapped body paragraphs to save extra tokens, and uses `" | "` for wide column gaps.
 - **Multi-Pane Separation + Table Protection** — Detects vertical gutters to separate `[Top]` / `[Left]` / `[Main]` / `[Right]` / `[Bottom]` sections without shredding row-aligned tables.
 - **Heading Hierarchy** — Automatically marks larger heading lines with `# `.
 - **Localized UI** — Automatically switches menu bar & HUD labels between English and Korean based on your macOS language.

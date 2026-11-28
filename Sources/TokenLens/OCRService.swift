@@ -41,6 +41,11 @@ struct MergedOCRLine: Sendable {
     let y: Int
     let text: String
     let isHeading: Bool
+    /// Normalized 0...1000 metrics used to detect wrapped prose continuation lines
+    let leftX: Double
+    let topY: Double
+    let bottomY: Double
+    let averageHeight: Double
 }
 
 struct OCRSection: Sendable {
@@ -559,7 +564,11 @@ enum OCRService {
                 x: leftmost.x,
                 y: leftmost.y,
                 text: mergedText,
-                isHeading: isHeading
+                isHeading: isHeading,
+                leftX: leftmost.leftX,
+                topY: line.averageTopY,
+                bottomY: line.averageBottomY,
+                averageHeight: line.averageHeight
             )
         }
     }
@@ -624,13 +633,37 @@ enum OCRService {
                 outputLines.append(tag)
             }
 
+            let allowParagraphElision = (section.tag == nil || section.tag == "[Main]")
+            var previousLine: MergedOCRLine?
+
             for line in section.lines {
                 let prefix = line.isHeading ? "# " : ""
-                outputLines.append("[\(line.x), \(line.y)] \(prefix)\(line.text)")
+                let shouldOmitCoord = allowParagraphElision
+                    && previousLine.map { isParagraphContinuation(curr: line, prev: $0) } ?? false
+
+                if shouldOmitCoord {
+                    outputLines.append("\(prefix)\(line.text)")
+                } else {
+                    outputLines.append("[\(line.x),\(line.y)] \(prefix)\(line.text)")
+                }
+                previousLine = line
             }
         }
 
         return outputLines.joined(separator: "\n")
+    }
+
+    /// Returns true when `curr` is a wrapped continuation of a prose paragraph started by `prev`.
+    /// Preserves coordinates on headings, tables, short UI labels/buttons, and new paragraphs.
+    private static func isParagraphContinuation(curr: MergedOCRLine, prev: MergedOCRLine) -> Bool {
+        guard !prev.isHeading, !curr.isHeading else { return false }
+        guard !prev.text.contains(" | "), !curr.text.contains(" | ") else { return false }
+        guard prev.text.count >= 18 else { return false }
+        guard abs(curr.leftX - prev.leftX) <= 15.0 else { return false }
+
+        let avgHeight = max(1.0, (prev.averageHeight + curr.averageHeight) * 0.5)
+        let verticalGap = curr.topY - prev.bottomY
+        return verticalGap >= -avgHeight * 0.5 && verticalGap <= max(14.0, avgHeight * 1.4)
     }
 
     static func sanitizeHeader(_ value: String) -> String {

@@ -104,7 +104,7 @@ final class SnapshotDiffCache: @unchecked Sendable {
 
         for entry in entries {
             let headingPrefix = entry.line.isHeading ? "# " : ""
-            lines.append("\(entry.symbol) [\(entry.line.x), \(entry.line.y)] \(headingPrefix)\(entry.line.text)")
+            lines.append("\(entry.symbol) [\(entry.line.x),\(entry.line.y)] \(headingPrefix)\(entry.line.text)")
         }
 
         return lines.joined(separator: "\n")
