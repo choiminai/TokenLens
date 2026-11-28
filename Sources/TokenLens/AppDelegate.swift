@@ -134,15 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         switch state {
         case .idle:
-            if let image = NSImage(
-                systemSymbolName: "camera.viewfinder",
-                accessibilityDescription: "TokenLens"
-            ) {
-                image.isTemplate = true
-                button.image = image
-            } else {
-                button.title = "TL"
-            }
+            button.image = makeMenuBarIdleIcon()
 
         case .working:
             if let image = NSImage(
@@ -181,6 +173,68 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 button.title = "!"
             }
         }
+    }
+
+    private func makeMenuBarIdleIcon() -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+
+            ctx.setStrokeColor(NSColor.black.cgColor)
+            ctx.setLineCap(.round)
+            ctx.setLineJoin(.round)
+            ctx.setLineWidth(1.35)
+
+            let pad: CGFloat = 2.4
+            let r: CGFloat = 2.4
+            let arm: CGFloat = 2.1
+            let lo = pad
+            let hi = 18.0 - pad
+
+            // Bottom-left bracket
+            ctx.beginPath()
+            ctx.move(to: CGPoint(x: lo, y: lo + r + arm))
+            ctx.addLine(to: CGPoint(x: lo, y: lo + r))
+            ctx.addQuadCurve(to: CGPoint(x: lo + r, y: lo), control: CGPoint(x: lo, y: lo))
+            ctx.addLine(to: CGPoint(x: lo + r + arm, y: lo))
+            ctx.strokePath()
+
+            // Bottom-right bracket
+            ctx.beginPath()
+            ctx.move(to: CGPoint(x: hi - r - arm, y: lo))
+            ctx.addLine(to: CGPoint(x: hi - r, y: lo))
+            ctx.addQuadCurve(to: CGPoint(x: hi, y: lo + r), control: CGPoint(x: hi, y: lo))
+            ctx.addLine(to: CGPoint(x: hi, y: lo + r + arm))
+            ctx.strokePath()
+
+            // Top-left bracket
+            ctx.beginPath()
+            ctx.move(to: CGPoint(x: lo, y: hi - r - arm))
+            ctx.addLine(to: CGPoint(x: lo, y: hi - r))
+            ctx.addQuadCurve(to: CGPoint(x: lo + r, y: hi), control: CGPoint(x: lo, y: hi))
+            ctx.addLine(to: CGPoint(x: lo + r + arm, y: hi))
+            ctx.strokePath()
+
+            // Top-right bracket
+            ctx.beginPath()
+            ctx.move(to: CGPoint(x: hi - r - arm, y: hi))
+            ctx.addLine(to: CGPoint(x: hi - r, y: hi))
+            ctx.addQuadCurve(to: CGPoint(x: hi, y: hi - r), control: CGPoint(x: hi, y: hi))
+            ctx.addLine(to: CGPoint(x: hi, y: hi - r - arm))
+            ctx.strokePath()
+
+            // Two slim text lines inside
+            ctx.beginPath()
+            ctx.move(to: CGPoint(x: 5.5, y: 10.8))
+            ctx.addLine(to: CGPoint(x: 12.5, y: 10.8))
+            ctx.move(to: CGPoint(x: 5.5, y: 7.2))
+            ctx.addLine(to: CGPoint(x: 10.3, y: 7.2))
+            ctx.strokePath()
+
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "TokenLens"
+        return image
     }
 
     // MARK: - Global Hotkeys & Capture Pipeline
