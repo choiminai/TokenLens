@@ -69,9 +69,9 @@ Run the exact same app binary with `--mcp` to expose 5 stdio JSON-RPC 2.0 tools 
 | Tool | Description |
 | :--- | :--- |
 | `list_windows` | Lists open normal app windows (`window_id`, `app_name`, `window_title`) in front-to-back Z-order. |
-| `read_active_window` | Captures the frontmost window and returns structured OCR text + `0–1000` coordinates. |
-| `read_full_screen` | Captures the primary display and returns structured OCR text + `0–1000` coordinates. |
-| `read_window` | Captures a specific window by `window_id` and returns structured OCR text + coordinates. |
+| `read_active_window` | Captures the frontmost window and returns structured OCR text + `0–1000` coordinates (supports `diff: true` for incremental updates). |
+| `read_full_screen` | Captures the primary display and returns structured OCR text + `0–1000` coordinates (supports `diff: true`). |
+| `read_window` | Captures a specific window by `window_id` and returns structured OCR text + coordinates (supports `diff: true`). |
 | `capture_window_image` | On-demand visual inspection: captures a window (or a cropped `0–1000` `region`) as a compact resized JPEG when charts, colors, or UI states require pixels. |
 
 ---

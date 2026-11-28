@@ -5,7 +5,7 @@ import Foundation
 /// Strictly writes ONLY JSON-RPC responses to stdout; all diagnostic logs go to stderr.
 final class MCPServer: @unchecked Sendable {
     private static let serverName = "tokenlens"
-    private static let serverVersion = "1.0.1"
+    private static let serverVersion = "1.1.0"
     private static let supportedProtocolVersions: Set<String> = [
         "2024-11-05",
         "2025-03-26",
@@ -14,6 +14,7 @@ final class MCPServer: @unchecked Sendable {
     private static let defaultProtocolVersion = "2024-11-05"
 
     private let outputLock = NSLock()
+    private let diffCache = SnapshotDiffCache()
 
     func run() async {
         logError("TokenLens MCP server v\(Self.serverVersion) started (stdio).")
@@ -132,10 +133,10 @@ final class MCPServer: @unchecked Sendable {
 
         switch toolName {
         case "read_active_window":
-            await runReadActiveWindow(id: id)
+            await runReadActiveWindow(id: id, arguments: arguments)
 
         case "read_full_screen":
-            await runReadFullScreen(id: id)
+            await runReadFullScreen(id: id, arguments: arguments)
 
         case "list_windows":
             await runListWindows(id: id)
@@ -151,17 +152,27 @@ final class MCPServer: @unchecked Sendable {
         }
     }
 
-    private func runReadActiveWindow(id: Any) async {
+    private func runReadActiveWindow(id: Any, arguments: [String: Any]) async {
+        let diffRequested = extractBool(from: arguments["diff"]) ?? false
         do {
             let capture = try await MainActor.run {
                 ScreenCaptureService()
             }.captureActiveWindowOrPrimaryDisplay(requestPermissionIfMissing: false)
 
-            let ocr = try await OCRService.recognizeText(
-                in: capture.image,
-                header: .activeWindow(appName: capture.appName, windowTitle: capture.windowTitle)
+            let header: OCRMetadataHeader = .activeWindow(
+                appName: capture.appName,
+                windowTitle: capture.windowTitle
             )
-            sendToolTextResult(id: id, text: ocr.formattedText, isError: false)
+            let ocr = try await OCRService.recognizeText(in: capture.image, header: header)
+
+            let key: SnapshotKey = capture.windowID.map { .window($0) } ?? .fullScreen("Main")
+            let output = diffCache.formatOutput(
+                for: key,
+                header: header,
+                ocr: ocr,
+                diffRequested: diffRequested
+            )
+            sendToolTextResult(id: id, text: output, isError: false)
         } catch CaptureError.screenRecordingPermissionDenied {
             sendPermissionErrorResult(id: id)
         } catch {
@@ -169,7 +180,8 @@ final class MCPServer: @unchecked Sendable {
         }
     }
 
-    private func runReadFullScreen(id: Any) async {
+    private func runReadFullScreen(id: Any, arguments: [String: Any]) async {
+        let diffRequested = extractBool(from: arguments["diff"]) ?? false
         do {
             let capture = try await MainActor.run {
                 ScreenCaptureService()
@@ -178,11 +190,16 @@ final class MCPServer: @unchecked Sendable {
                 requestPermissionIfMissing: false
             )
 
-            let ocr = try await OCRService.recognizeText(
-                in: capture.image,
-                header: .fullScreen(displayName: capture.displayName)
+            let header: OCRMetadataHeader = .fullScreen(displayName: capture.displayName)
+            let ocr = try await OCRService.recognizeText(in: capture.image, header: header)
+
+            let output = diffCache.formatOutput(
+                for: .fullScreen(capture.displayName),
+                header: header,
+                ocr: ocr,
+                diffRequested: diffRequested
             )
-            sendToolTextResult(id: id, text: ocr.formattedText, isError: false)
+            sendToolTextResult(id: id, text: output, isError: false)
         } catch CaptureError.screenRecordingPermissionDenied {
             sendPermissionErrorResult(id: id)
         } catch {
@@ -219,16 +236,25 @@ final class MCPServer: @unchecked Sendable {
         }
 
         let targetID = CGWindowID(rawWindowID)
+        let diffRequested = extractBool(from: arguments["diff"]) ?? false
         do {
             let capture = try await MainActor.run {
                 ScreenCaptureService()
             }.captureWindow(windowID: targetID, requestPermissionIfMissing: false)
 
-            let ocr = try await OCRService.recognizeText(
-                in: capture.image,
-                header: .activeWindow(appName: capture.appName, windowTitle: capture.windowTitle)
+            let header: OCRMetadataHeader = .activeWindow(
+                appName: capture.appName,
+                windowTitle: capture.windowTitle
             )
-            sendToolTextResult(id: id, text: ocr.formattedText, isError: false)
+            let ocr = try await OCRService.recognizeText(in: capture.image, header: header)
+
+            let output = diffCache.formatOutput(
+                for: .window(targetID),
+                header: header,
+                ocr: ocr,
+                diffRequested: diffRequested
+            )
+            sendToolTextResult(id: id, text: output, isError: false)
         } catch CaptureError.screenRecordingPermissionDenied {
             sendPermissionErrorResult(id: id)
         } catch CaptureError.windowNotFound(let missingID) {
@@ -326,6 +352,23 @@ final class MCPServer: @unchecked Sendable {
         }
     }
 
+    private func extractBool(from value: Any?) -> Bool? {
+        if let boolVal = value as? Bool {
+            return boolVal
+        }
+        if let numVal = value as? NSNumber {
+            return numVal.boolValue
+        }
+        if let strVal = value as? String {
+            switch strVal.trimmingCharacters(in: .whitespaces).lowercased() {
+            case "true", "1", "yes": return true
+            case "false", "0", "no": return false
+            default: return nil
+            }
+        }
+        return nil
+    }
+
     private func extractInt(from value: Any?) -> Int? {
         if let intVal = value as? Int {
             return intVal
@@ -358,22 +401,31 @@ final class MCPServer: @unchecked Sendable {
     // MARK: - Tool Definitions
 
     private static func makeToolDefinitions() -> [[String: Any]] {
-        [
+        let diffParamSchema: [String: Any] = [
+            "type": "boolean",
+            "description": "Optional. When true, returns only lines added (+) or removed (-) since the previous capture of the same window/display to save tokens on multi-turn workflows. Automatically falls back to full output when no prior snapshot exists or >50% changed (default: false)."
+        ]
+
+        return [
             [
                 "name": "read_active_window",
-                "description": "Captures the currently active (frontmost) macOS application window and returns local Apple Vision OCR text with normalized top-left [x, y] (0-1000) coordinates.",
+                "description": "Captures the currently active (frontmost) macOS application window and returns local Apple Vision OCR text with normalized top-left [x, y] (0-1000) coordinates. Supports diff=true to return only changed lines on repeat calls.",
                 "inputSchema": [
                     "type": "object",
-                    "properties": [:],
+                    "properties": [
+                        "diff": diffParamSchema
+                    ],
                     "additionalProperties": false
                 ]
             ],
             [
                 "name": "read_full_screen",
-                "description": "Captures the entire primary display on macOS and returns local Apple Vision OCR text with normalized top-left [x, y] (0-1000) coordinates.",
+                "description": "Captures the entire primary display on macOS and returns local Apple Vision OCR text with normalized top-left [x, y] (0-1000) coordinates. Supports diff=true to return only changed lines on repeat calls.",
                 "inputSchema": [
                     "type": "object",
-                    "properties": [:],
+                    "properties": [
+                        "diff": diffParamSchema
+                    ],
                     "additionalProperties": false
                 ]
             ],
@@ -388,14 +440,15 @@ final class MCPServer: @unchecked Sendable {
             ],
             [
                 "name": "read_window",
-                "description": "Captures a specific macOS window identified by its integer window_id (obtained from list_windows) and returns local Apple Vision OCR text with normalized top-left [x, y] (0-1000) coordinates.",
+                "description": "Captures a specific macOS window identified by its integer window_id (obtained from list_windows) and returns local Apple Vision OCR text with normalized top-left [x, y] (0-1000) coordinates. Supports diff=true to return only changed lines on repeat calls.",
                 "inputSchema": [
                     "type": "object",
                     "properties": [
                         "window_id": [
                             "type": "integer",
                             "description": "The CGWindowID integer of the target window from list_windows."
-                        ]
+                        ],
+                        "diff": diffParamSchema
                     ],
                     "required": ["window_id"],
                     "additionalProperties": false

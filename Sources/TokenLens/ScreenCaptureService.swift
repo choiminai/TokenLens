@@ -8,6 +8,7 @@ struct CaptureResult: Sendable {
     let appName: String
     let windowTitle: String
     let isDisplayFallback: Bool
+    let windowID: CGWindowID?
 }
 
 struct FullScreenCaptureResult: Sendable {
@@ -101,7 +102,8 @@ final class ScreenCaptureService {
                     image: cgImage,
                     appName: appName,
                     windowTitle: windowTitle,
-                    isDisplayFallback: false
+                    isDisplayFallback: false,
+                    windowID: targetWindow.windowID
                 )
             } catch {
                 if Self.isPermissionError(error) {
@@ -134,7 +136,8 @@ final class ScreenCaptureService {
                 image: cgImage,
                 appName: appName,
                 windowTitle: "Primary Display",
-                isDisplayFallback: true
+                isDisplayFallback: true,
+                windowID: nil
             )
         } catch {
             if Self.isPermissionError(error) {
@@ -302,7 +305,8 @@ final class ScreenCaptureService {
                 image: cgImage,
                 appName: appName,
                 windowTitle: windowTitle,
-                isDisplayFallback: false
+                isDisplayFallback: false,
+                windowID: targetWindow.windowID
             )
         } catch {
             if Self.isPermissionError(error) {

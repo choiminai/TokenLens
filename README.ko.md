@@ -69,9 +69,9 @@ AI에게 레티나 고해상도 스크린샷을 매번 이미지로 올리면 �
 | 도구 이름 | 설명 |
 | :--- | :--- |
 | `list_windows` | 현재 열려 있는 일반 앱 창 목록(`window_id`, `app_name`, `window_title`)을 최상단 Z-order 순으로 반환. |
-| `read_active_window` | 현재 활성 창을 캡처·OCR해 구조화된 텍스트와 `0~1000` 좌표를 반환. |
-| `read_full_screen` | 주 디스플레이 전체 화면을 캡처·OCR해 텍스트와 좌표를 반환. |
-| `read_window` | `window_id`로 지정한 특정 백그라운드 창만 캡처·OCR해 반환. |
+| `read_active_window` | 현재 활성 창을 캡처·OCR해 구조화된 텍스트와 `0~1000` 좌표를 반환 (`diff: true` 시 직전 대비 변경 줄만 반환). |
+| `read_full_screen` | 주 디스플레이 전체 화면을 캡처·OCR해 텍스트와 좌표를 반환 (`diff: true` 지원). |
+| `read_window` | `window_id`로 지정한 특정 백그라운드 창만 캡처·OCR해 반환 (`diff: true` 지원). |
 | `capture_window_image` | 온디맨드 시각 확인: 차트·색상·토글 상태 등 픽셀이 꼭 필요할 때만 지정 창(또는 `0~1000` 크롭 영역)을 경량 JPEG 이미지로 반환. |
 
 ---
