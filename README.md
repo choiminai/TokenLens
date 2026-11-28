@@ -76,16 +76,36 @@ Run the exact same app binary with `--mcp` to expose 5 stdio JSON-RPC 2.0 tools 
 
 ---
 
-## Installation
+## Installation (Beginner-Friendly Guide)
 
-### Download Release (`.dmg`)
-1. Download the latest **`TokenLens-*.dmg`** from [Releases](https://github.com/choiminai/TokenLens/releases).
-2. Open the `.dmg` and drag **`TokenLens.app`** into **`Applications`**.
-3. Because this free open-source build is not notarized with a paid Apple Developer ID, clear the quarantine attribute once in Terminal before opening:
+### Step 1. Download & Copy to Applications
+1. Go to the [Releases](https://github.com/choiminai/TokenLens/releases) page and download the latest **`TokenLens-*.dmg`**.
+2. Double-click the downloaded `.dmg` file and drag **`TokenLens.app`** onto the **`Applications`** folder icon.
+
+### Step 2. Allow First Launch (One-Time Setup)
+Because TokenLens is a free, open-source app without a paid Apple Developer notarization ($99/yr), macOS blocks it the very first time you open it. You only need to run this safe one-line command once:
+
+1. Press **`Command (⌘) + Space`** (Spotlight), type **`Terminal`**, and press **Enter**.
+2. Copy and paste the line below into Terminal, then press **Enter**:
    ```bash
    xattr -cr /Applications/TokenLens.app
    ```
-4. Launch **TokenLens** from Applications, click the menu bar icon → **`Open Screen Recording Settings...`**, enable **TokenLens**, and relaunch the app.
+   *(Nothing prints when it succeeds — that's completely normal! You can now close Terminal.)*
+
+### Step 3. Grant Screen Recording Permission & Start Using
+1. Open **`TokenLens`** from your **Applications** folder (or Spotlight).
+   - **No window or Dock icon will appear** — that's by design! Look at the **top-right menu bar** for the viewfinder icon (`[●]`).
+2. Click the **TokenLens** menu bar icon → **`Open Screen Recording Settings...`**.
+3. Turn ON the switch next to **`TokenLens`** (click **`Quit & Reopen`** if macOS prompts you, or quit from the menu bar and launch `TokenLens` again).
+4. Done! Switch to any app and press **`Option + X`** (active window) or **`Option + Z`** (full screen), then paste (`⌘ + V`) anywhere.
+
+### Troubleshooting / FAQ
+- **Is the `xattr -cr` command safe?**
+  Yes. It simply removes the macOS "downloaded from the internet" quarantine tag from `TokenLens.app`. The entire Swift source code is public in this repository and runs 100% offline using Apple's built-in Vision framework (zero network requests).
+- **I launched TokenLens, but I don't see the menu bar icon (MacBook Pro notch).**
+  If your menu bar has many icons, macOS may hide new icons behind the notch. Click a minimal app (like Desktop), find the TokenLens icon, then hold **`Command (⌘)` and drag** it further to the right so it stays permanently visible.
+- **Shortcuts don't work after enabling permission.**
+  macOS only applies Screen Recording permission after restarting the app. Click the menu bar icon → **Quit TokenLens**, then open `TokenLens` again from Applications.
 
 ---
 
