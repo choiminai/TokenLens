@@ -1,0 +1,7 @@
+.DS_Store
+.build/
+.swiftpm/
+build/
+*.xcodeproj
+*.xcworkspace
+Resources/AppIcon_v1_backup.icns
