@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// Stdio JSON-RPC 2.0 MCP (Model Context Protocol) server for SmartCapture.
+/// Stdio JSON-RPC 2.0 MCP (Model Context Protocol) server for TokenLens.
 /// Strictly writes ONLY JSON-RPC responses to stdout; all diagnostic logs go to stderr.
 final class MCPServer: @unchecked Sendable {
     private static let serverName = "tokenlens"
