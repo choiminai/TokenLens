@@ -19,6 +19,10 @@
   <img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License" />
 </p>
 
+<p align="center">
+  <img src="assets/comparison.png" width="100%" alt="TokenLens Before and After Comparison: macOS Screenshot (~1,600 vision tokens) vs TokenLens OCR Output (~310 text tokens, -81%)" />
+</p>
+
 ---
 
 ## Why TokenLens?
