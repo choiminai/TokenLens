@@ -5,7 +5,7 @@
 <h1 align="center">TokenLens</h1>
 
 <p align="center">
-  <strong>A lightweight macOS menu bar app & local MCP server that turns your screen into clean, low-token text with <code>0–1000</code> coordinates for AI.</strong>
+  <strong>A lightweight macOS menu bar app & local MCP server that turns your screen into clean, low-token structured text for AI (with optional <code>0–1000</code> coordinates).</strong>
 </p>
 
 <p align="center">
@@ -20,14 +20,14 @@
 </p>
 
 <p align="center">
-  <img src="assets/comparison.png" width="100%" alt="TokenLens Before and After Comparison: macOS Screenshot (~1,600 vision tokens) vs TokenLens OCR Output (~310 text tokens, -81%)" />
+  <img src="assets/comparison.png" width="100%" alt="TokenLens Before and After Comparison: macOS Screenshot (~1,600 vision tokens) vs TokenLens OCR Output (~210 text tokens, -87%)" />
 </p>
 
 ---
 
 ## Why TokenLens?
 
-Sending full Retina screenshots to an LLM burns thousands of tokens and leaks unrelated background windows. **TokenLens** captures your active window (or full screen) natively on macOS using **ScreenCaptureKit**, runs 100% offline **Apple Vision OCR**, and formats the output into compact, structured text with normalized `0–1000` top-left coordinates.
+Sending full macOS screenshots to an LLM burns thousands of tokens and leaks unrelated background windows. **TokenLens** captures your active window (or full screen) natively on macOS using **ScreenCaptureKit**, runs 100% offline **Apple Vision OCR**, and formats the output into compact, section-structured text — with optional normalized `0–1000` top-left coordinates when UI positioning or region cropping is needed.
 
 - **Zero external dependencies** — pure native Swift (`AppKit`, `Carbon`, `ScreenCaptureKit`, `Vision`, `ServiceManagement`).
 - **One permission only** — requires only macOS *Screen & System Audio Recording* (no Accessibility permission required).
@@ -40,31 +40,32 @@ Sending full Retina screenshots to an LLM burns thousands of tokens and leaks un
 ### 1. Instant Global Shortcuts (Menu Bar App)
 - **`Option + X`** (`⌥X`) — Capture the **active window**, run local OCR, and copy to clipboard *(customizable in `Shortcuts...`)*.
 - **`Option + Z`** (`⌥Z`) — Capture the **full screen** (display under cursor), run local OCR, and copy to clipboard *(customizable in `Shortcuts...`)*.
+- **Optional `[x,y]` Coordinates Toggle** — Off by default for minimal tokens; toggle **`Include Coordinates ([x,y])`** in the menu bar whenever you need `0–1000` UI coordinates.
 - **Launch at Login** — Native `SMAppService.mainApp` toggle right in the menu bar.
 - **One-Click MCP Command Copy** — Copies `/Applications/TokenLens.app/Contents/MacOS/TokenLens --mcp` directly to your clipboard.
 - **No Dock Icon** — Lives quietly in the macOS menu bar (`LSUIElement = true`) with a non-activating floating HUD toast.
 
 ### 2. Token-Efficient Layout Post-Processing
 - **UI Icon Noise Filtering** — Drops low-confidence hits and 1–2 character icon misrecognitions while preserving meaningful short labels (Korean characters, digits, button names).
-- **Same-Line Merging & Compact Coordinates** — Groups horizontally aligned blocks, uses compact `[x,y]` coordinates, omits redundant coordinates on wrapped body paragraphs to save extra tokens, and uses `" | "` for wide column gaps.
+- **Same-Line Merging & Optional Coordinates** — Groups horizontally aligned blocks using `" | "` for wide column gaps. Omits `[x,y]` coordinates by default to save ~15–25% more tokens; when enabled, uses compact `[x,y]` coordinates and skips redundant coords on wrapped body paragraphs.
 - **Multi-Pane Separation + Table Protection** — Detects vertical gutters to separate `[Top]` / `[Left]` / `[Main]` / `[Right]` / `[Bottom]` sections without shredding row-aligned tables.
 - **Heading Hierarchy** — Automatically marks larger heading lines with `# `.
 - **Localized UI** — Automatically switches menu bar & HUD labels between English and Korean based on your macOS language.
 
-Example output copied to clipboard:
+Example output copied to clipboard (default minimal-token mode):
 ```text
 [App: Safari | Window: GitHub]
 [Top]
-[545, 29] github.com
+github.com
 
 [Left]
-[91, 140] Home
-[100, 172] Pull requests
-[85, 204] Issues
+Home
+Pull requests
+Issues
 
 [Main]
-[499, 250] # Build and ship software
-[286, 424] Enter your email | Sign up for GitHub
+# Build and ship software
+Enter your email | Sign up for GitHub
 ```
 
 ### 3. Built-in Local MCP Server (`--mcp`)
@@ -73,9 +74,9 @@ Run the exact same app binary with `--mcp` to expose 5 stdio JSON-RPC 2.0 tools 
 | Tool | Description |
 | :--- | :--- |
 | `list_windows` | Lists open normal app windows (`window_id`, `app_name`, `window_title`) in front-to-back Z-order. |
-| `read_active_window` | Captures the frontmost window and returns structured OCR text + `[x,y]` coords (supports `diff: true`, `coords: false`, `section: "main"`). |
-| `read_full_screen` | Captures the primary display and returns structured OCR text + `[x,y]` coords (supports `diff`, `coords`, `section`). |
-| `read_window` | Captures a specific window by `window_id` and returns structured OCR text + coords (supports `diff`, `coords`, `section`). |
+| `read_active_window` | Captures the frontmost window and returns structured OCR text (supports `diff: true`, `coords: true`, `section: "main"`). |
+| `read_full_screen` | Captures the primary display and returns structured OCR text (supports `diff`, `coords`, `section`). |
+| `read_window` | Captures a specific window by `window_id` and returns structured OCR text (supports `diff`, `coords`, `section`). |
 | `capture_window_image` | On-demand visual inspection: captures a window (or a cropped `0–1000` `region`) as a compact resized JPEG when charts, colors, or UI states require pixels. |
 
 #### What is Diff Mode (`diff: true`)?

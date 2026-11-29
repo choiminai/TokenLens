@@ -84,12 +84,13 @@ enum OCRService {
 
     static func recognizeText(
         in image: CGImage,
-        header: OCRMetadataHeader
+        header: OCRMetadataHeader,
+        includeCoords: Bool = false
     ) async throws -> OCRResult {
         try await Task.detached(priority: .userInitiated) {
             let blocks = try performVisionOCR(on: image)
             let sections = buildLayoutSections(from: blocks)
-            let formatted = formatOutput(header: header, sections: sections)
+            let formatted = formatOutput(header: header, sections: sections, includeCoords: includeCoords)
             return OCRResult(sections: sections, formattedText: formatted)
         }.value
     }
@@ -655,7 +656,7 @@ enum OCRService {
     static func formatOutput(
         header: OCRMetadataHeader,
         sections: [OCRSection],
-        includeCoords: Bool = true
+        includeCoords: Bool = false
     ) -> String {
         var outputLines: [String] = [header.formattedLine]
 

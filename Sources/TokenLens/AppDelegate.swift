@@ -10,10 +10,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case warning
     }
 
+    private static let includeCoordinatesDefaultsKey = "tokenlens.includeCoordinates"
+
     private var statusItem: NSStatusItem!
     private var statusMenuItem: NSMenuItem!
     private var permissionMenuItem: NSMenuItem!
+    private var includeCoordinatesMenuItem: NSMenuItem!
     private var launchAtLoginMenuItem: NSMenuItem!
+
+    private var includeCoordinates: Bool {
+        get { UserDefaults.standard.bool(forKey: Self.includeCoordinatesDefaultsKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.includeCoordinatesDefaultsKey) }
+    }
 
     private let hotKeyManager = GlobalHotKeyManager()
     private let captureService = ScreenCaptureService()
@@ -77,6 +85,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         shortcutsMenuItem.target = self
         menu.addItem(shortcutsMenuItem)
 
+        // 2-1. Include Coordinates Toggle (default: OFF for minimal tokens)
+        includeCoordinatesMenuItem = NSMenuItem(
+            title: AppStrings.includeCoordinates,
+            action: #selector(toggleIncludeCoordinates),
+            keyEquivalent: ""
+        )
+        includeCoordinatesMenuItem.target = self
+        refreshIncludeCoordinatesMenuState()
+        menu.addItem(includeCoordinatesMenuItem)
+
         // 3. Copy MCP Command
         let copyMCPMenuItem = NSMenuItem(
             title: AppStrings.copyMCPCommand,
@@ -112,7 +130,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) {
         refreshPermissionMenuVisibility()
+        refreshIncludeCoordinatesMenuState()
         refreshLaunchAtLoginMenuState()
+    }
+
+    private func refreshIncludeCoordinatesMenuState() {
+        includeCoordinatesMenuItem.state = includeCoordinates ? .on : .off
+    }
+
+    @objc private func toggleIncludeCoordinates() {
+        let next = !includeCoordinates
+        includeCoordinates = next
+        refreshIncludeCoordinatesMenuState()
+        playFeedbackSound(named: "Tink", fallback: "Pop")
+        hudController.show(
+            message: next ? AppStrings.hudCoordsEnabled : AppStrings.hudCoordsDisabled,
+            style: .info,
+            duration: 1.8
+        )
+        statusMenuItem.title = next ? AppStrings.statusCoordsEnabled : AppStrings.statusCoordsDisabled
     }
 
     private func refreshPermissionMenuVisibility() {
@@ -299,18 +335,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
             do {
                 let ocr: OCRResult
+                let withCoords = self.includeCoordinates
                 switch action {
                 case .activeWindow:
                     let capture = try await self.captureService.captureActiveWindowOrPrimaryDisplay()
                     ocr = try await OCRService.recognizeText(
                         in: capture.image,
-                        header: .activeWindow(appName: capture.appName, windowTitle: capture.windowTitle)
+                        header: .activeWindow(appName: capture.appName, windowTitle: capture.windowTitle),
+                        includeCoords: withCoords
                     )
                 case .fullScreen:
                     let capture = try await self.captureService.captureFullScreenAtCursorOrPrimaryDisplay()
                     ocr = try await OCRService.recognizeText(
                         in: capture.image,
-                        header: .fullScreen(displayName: capture.displayName)
+                        header: .fullScreen(displayName: capture.displayName),
+                        includeCoords: withCoords
                     )
                 }
 

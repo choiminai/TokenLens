@@ -154,7 +154,7 @@ final class MCPServer: @unchecked Sendable {
 
     private func runReadActiveWindow(id: Any, arguments: [String: Any]) async {
         let diffRequested = extractBool(from: arguments["diff"]) ?? false
-        let includeCoords = extractBool(from: arguments["coords"]) ?? true
+        let includeCoords = extractBool(from: arguments["coords"]) ?? false
         let sectionFilter = extractSectionFilter(from: arguments["section"])
         do {
             let capture = try await MainActor.run {
@@ -189,7 +189,7 @@ final class MCPServer: @unchecked Sendable {
 
     private func runReadFullScreen(id: Any, arguments: [String: Any]) async {
         let diffRequested = extractBool(from: arguments["diff"]) ?? false
-        let includeCoords = extractBool(from: arguments["coords"]) ?? true
+        let includeCoords = extractBool(from: arguments["coords"]) ?? false
         let sectionFilter = extractSectionFilter(from: arguments["section"])
         do {
             let capture = try await MainActor.run {
@@ -248,7 +248,7 @@ final class MCPServer: @unchecked Sendable {
 
         let targetID = CGWindowID(rawWindowID)
         let diffRequested = extractBool(from: arguments["diff"]) ?? false
-        let includeCoords = extractBool(from: arguments["coords"]) ?? true
+        let includeCoords = extractBool(from: arguments["coords"]) ?? false
         let sectionFilter = extractSectionFilter(from: arguments["section"])
         do {
             let capture = try await MainActor.run {
@@ -430,7 +430,7 @@ final class MCPServer: @unchecked Sendable {
         ]
         let coordsParamSchema: [String: Any] = [
             "type": "boolean",
-            "description": "Optional. Set to false to omit [x,y] coordinates when only reading text/logs to save ~15-25% more tokens (default: true)."
+            "description": "Optional. Set to true to include normalized top-left [x,y] (0-1000) coordinates for UI positioning or region cropping (default: false to save ~15-25% tokens)."
         ]
         let sectionParamSchema: [String: Any] = [
             "type": "string",
@@ -441,7 +441,7 @@ final class MCPServer: @unchecked Sendable {
         return [
             [
                 "name": "read_active_window",
-                "description": "Captures the currently active (frontmost) macOS application window and returns local Apple Vision OCR text with normalized top-left [x,y] (0-1000) coordinates. Supports diff=true, coords=false, and section filtering.",
+                "description": "Captures the currently active (frontmost) macOS application window and returns structured local Apple Vision OCR text. Supports diff=true, coords=true (0-1000 coordinates), and section filtering.",
                 "inputSchema": [
                     "type": "object",
                     "properties": [
@@ -454,7 +454,7 @@ final class MCPServer: @unchecked Sendable {
             ],
             [
                 "name": "read_full_screen",
-                "description": "Captures the entire primary display on macOS and returns local Apple Vision OCR text with normalized top-left [x,y] (0-1000) coordinates. Supports diff=true, coords=false, and section filtering.",
+                "description": "Captures the entire primary display on macOS and returns structured local Apple Vision OCR text. Supports diff=true, coords=true (0-1000 coordinates), and section filtering.",
                 "inputSchema": [
                     "type": "object",
                     "properties": [
@@ -476,7 +476,7 @@ final class MCPServer: @unchecked Sendable {
             ],
             [
                 "name": "read_window",
-                "description": "Captures a specific macOS window identified by its integer window_id (obtained from list_windows) and returns local Apple Vision OCR text with normalized top-left [x,y] (0-1000) coordinates. Supports diff=true, coords=false, and section filtering.",
+                "description": "Captures a specific macOS window identified by its integer window_id (obtained from list_windows) and returns structured local Apple Vision OCR text. Supports diff=true, coords=true (0-1000 coordinates), and section filtering.",
                 "inputSchema": [
                     "type": "object",
                     "properties": [

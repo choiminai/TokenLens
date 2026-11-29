@@ -73,6 +73,26 @@ enum AppStrings {
         isKorean ? "단축키가 \(display)(으)로 저장되었습니다." : "Shortcut saved as \(display)."
     }
 
+    static var includeCoordinates: String {
+        isKorean ? "좌표 포함 ([x,y])" : "Include Coordinates ([x,y])"
+    }
+
+    static var hudCoordsEnabled: String {
+        isKorean ? "좌표 포함 켜짐 ([x,y])" : "Coordinates enabled ([x,y])"
+    }
+
+    static var hudCoordsDisabled: String {
+        isKorean ? "좌표 포함 꺼짐 (최소 토큰 모드)" : "Coordinates disabled (minimal token mode)"
+    }
+
+    static var statusCoordsEnabled: String {
+        isKorean ? "상태: 출력에 [x,y] 좌표 포함" : "Status: [x,y] coordinates enabled"
+    }
+
+    static var statusCoordsDisabled: String {
+        isKorean ? "상태: [x,y] 좌표 생략 (최소 토큰)" : "Status: [x,y] coordinates omitted (minimal tokens)"
+    }
+
     static var copyMCPCommand: String {
         isKorean ? "MCP 명령어 복사" : "Copy MCP Command"
     }
